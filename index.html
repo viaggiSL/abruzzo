@@ -1,0 +1,951 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Abruzzo — Guida di Viaggio</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+html, body { width:100%; height:100%; overflow:hidden; }
+body { font-family:'DM Sans',sans-serif; background:#fafaf5; color:#2a2a1e; }
+:root {
+  --verde:#2d5a27; --verde-c:#4a8a3f; --crema:#f5f0e8; --ocra:#c8973a;
+  --marrone:#6b3d2e; --grigio:#8a8a7a; --ombra:rgba(45,90,39,0.12);
+  --hdr:58px; --tabs:46px; --days:42px;
+}
+/* BARRE FISSE */
+#fixed-header {
+  position:fixed; top:0; left:0; right:0; height:var(--hdr); z-index:300;
+  background:var(--verde); display:flex; flex-direction:column;
+  align-items:center; justify-content:center; text-align:center; overflow:hidden;
+}
+#fixed-header::before {
+  content:''; position:absolute; inset:0; pointer-events:none;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='40'%3E%3Cpath d='M0 28 Q25 8 50 20 Q75 32 100 12 L100 40 L0 40Z' fill='rgba(255,255,255,0.05)'/%3E%3C/svg%3E") repeat-x bottom;
+  background-size:200px 40px;
+}
+#fixed-header h1 { font-family:'Playfair Display',serif; font-size:1.55rem; font-weight:700; color:white; position:relative; line-height:1; }
+#fixed-header .sub { font-size:0.6rem; opacity:0.75; margin-top:3px; letter-spacing:2.5px; text-transform:uppercase; color:white; position:relative; }
+#fixed-tabs {
+  position:fixed; top:var(--hdr); left:0; right:0; height:var(--tabs); z-index:299;
+  display:flex; background:#1e3d1a; border-bottom:1px solid rgba(255,255,255,0.08);
+}
+.main-tab {
+  flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center;
+  background:none; border:none; cursor:pointer; font-family:'DM Sans',sans-serif;
+  font-size:0.62rem; font-weight:500; color:rgba(255,255,255,0.5);
+  gap:2px; padding:4px 2px; border-bottom:2px solid transparent;
+}
+.main-tab .ti { font-size:1.05rem; line-height:1; }
+.main-tab.active { color:white; background:rgba(255,255,255,0.08); border-bottom-color:var(--ocra); }
+#fixed-days {
+  position:fixed; top:calc(var(--hdr) + var(--tabs)); left:0; right:0; height:var(--days); z-index:298;
+  display:flex; overflow-x:auto; overflow-y:hidden; gap:7px; padding:0 12px; align-items:center;
+  background:white; border-bottom:1px solid var(--crema); scrollbar-width:none; -webkit-overflow-scrolling:touch;
+}
+#fixed-days::-webkit-scrollbar { display:none; }
+#fixed-days.hidden { display:none; }
+.nav-btn {
+  flex:0 0 auto; background:var(--crema); border:none; cursor:pointer;
+  padding:5px 12px; border-radius:20px; font-family:'DM Sans',sans-serif;
+  font-size:0.72rem; font-weight:500; color:var(--verde); white-space:nowrap;
+}
+.nav-btn.active { background:var(--verde); color:white; }
+/* SCROLL AREA */
+#scroll-area {
+  position:fixed; left:0; right:0; bottom:0;
+  overflow-y:scroll; -webkit-overflow-scrolling:touch; overscroll-behavior:contain;
+}
+/* SCHERMATE */
+.scheda { display:none; padding:0 0 40px; }
+.scheda.attiva { display:block; }
+.scheda-inner { max-width:600px; margin:0 auto; padding:0 14px; }
+
+/* NARRATIVA */
+.narrativa {
+  background:linear-gradient(135deg,#1e3d1a,var(--verde));
+  color:white; border-radius:12px; padding:14px 16px; margin-bottom:14px;
+  font-size:0.83rem; line-height:1.7; font-style:italic; opacity:0.95;
+}
+.narrativa strong { font-style:normal; display:block; font-family:'Playfair Display',serif; font-size:1rem; margin-bottom:6px; font-weight:400; letter-spacing:0.3px; }
+
+/* CARD GIORNO */
+.giorno { margin-top:18px; border-radius:14px; overflow:hidden; box-shadow:0 3px 14px var(--ombra); background:white; }
+.giorno-header { background:linear-gradient(135deg,var(--verde),var(--verde-c)); color:white; padding:15px 18px; display:flex; align-items:center; gap:12px; }
+.giorno-num { font-family:'Playfair Display',serif; font-size:2.1rem; line-height:1; opacity:0.3; font-style:italic; flex-shrink:0; }
+.giorno-titolo h2 { font-family:'Playfair Display',serif; font-size:1.1rem; line-height:1.25; }
+.giorno-titolo p { font-size:0.72rem; opacity:0.8; margin-top:3px; }
+.giorno-data { font-size:0.65rem; opacity:0.65; margin-top:2px; letter-spacing:0.5px; }
+.giorno-body { padding:14px 16px; }
+.sezione { margin-bottom:16px; }
+.sezione-titolo { display:flex; align-items:center; gap:6px; font-size:0.63rem; font-weight:500; letter-spacing:1.8px; text-transform:uppercase; color:var(--grigio); margin-bottom:8px; padding-bottom:6px; border-bottom:1px solid var(--crema); }
+.attivita { margin-bottom:8px; }
+.attivita h3 { font-size:0.91rem; font-weight:500; color:var(--verde); }
+.attivita p { font-size:0.82rem; color:#555; line-height:1.6; margin-top:3px; }
+.dettagli { display:flex; flex-wrap:wrap; gap:5px; margin-top:7px; }
+.tag { font-size:0.68rem; padding:3px 9px; border-radius:12px; background:var(--crema); color:var(--marrone); }
+.tag.orari { background:#e8f4e8; color:var(--verde); }
+.link-btn { display:inline-flex; align-items:center; gap:4px; font-size:0.73rem; color:var(--verde-c); text-decoration:none; font-weight:500; margin-top:7px; margin-right:5px; border:1px solid var(--verde-c); padding:5px 11px; border-radius:9px; }
+.link-btn:active { background:var(--verde-c); color:white; }
+.ristorante { border-left:3px solid var(--ocra); padding:9px 12px; margin-bottom:9px; background:#fffdf7; border-radius:0 8px 8px 0; }
+.ristorante h3 { font-size:0.88rem; font-weight:500; }
+.ristorante p { font-size:0.8rem; color:#666; margin-top:3px; line-height:1.5; }
+.consiglio { background:linear-gradient(135deg,#e8f4e8,#f0f7ee); border-radius:9px; padding:10px 14px; font-size:0.8rem; color:var(--verde); line-height:1.6; margin-top:7px; }
+.consiglio strong { display:block; margin-bottom:2px; }
+
+/* ALLOGGIO BADGE */
+.alloggio-badge {
+  display:flex; align-items:center; gap:10px;
+  background:#f0f7ee; border-radius:10px; padding:10px 13px; margin-top:14px;
+  border-left:3px solid var(--verde);
+}
+.alloggio-badge .ab-ico { font-size:1.2rem; flex-shrink:0; }
+.alloggio-badge .ab-info { flex:1; }
+.alloggio-badge .ab-nome { font-size:0.85rem; font-weight:500; color:var(--verde); }
+.alloggio-badge .ab-note { font-size:0.74rem; color:var(--grigio); margin-top:1px; }
+.alloggio-badge a { font-size:0.72rem; color:var(--verde-c); text-decoration:none; margin-top:4px; display:inline-block; }
+
+/* viaggio G1 */
+.viaggio-card { background:linear-gradient(135deg,var(--verde),#1e3d1a); color:white; border-radius:14px; padding:20px 18px; margin-top:18px; }
+.viaggio-card h2 { font-family:'Playfair Display',serif; font-size:1.2rem; margin-bottom:4px; }
+.viaggio-card .data-badge { font-size:0.65rem; opacity:0.65; margin-bottom:10px; letter-spacing:0.5px; }
+.tappe { display:flex; flex-direction:column; gap:5px; }
+.tappa { display:flex; align-items:center; gap:10px; font-size:0.82rem; }
+.tappa-dot { width:7px; height:7px; border-radius:50%; background:var(--ocra); flex-shrink:0; }
+.tappa-line { width:1px; height:15px; background:rgba(255,255,255,0.2); margin-left:3px; }
+.box-consigli { background:linear-gradient(135deg,#fef3e2,#fdf7ee); border-radius:14px; padding:18px 16px; margin-top:18px; border:1px solid #e8d5a3; }
+.box-consigli h2 { font-family:'Playfair Display',serif; color:var(--marrone); font-size:1.05rem; margin-bottom:11px; }
+.consigli-grid { display:grid; gap:11px; font-size:0.8rem; line-height:1.6; color:#555; }
+.consiglio-item strong { color:var(--marrone); display:block; margin-bottom:2px; }
+
+/* CONTATTI */
+.contatti-group { margin-top:18px; }
+.contatti-group-title { font-family:'Playfair Display',serif; font-size:1.02rem; color:var(--verde); margin-bottom:9px; padding-bottom:6px; border-bottom:2px solid var(--crema); }
+.contatto-card { background:white; border-radius:13px; box-shadow:0 2px 10px var(--ombra); padding:13px 15px; margin-bottom:9px; }
+.contatto-card h3 { font-size:0.9rem; font-weight:500; color:#2a2a1e; }
+.tipo { font-size:0.64rem; color:var(--grigio); text-transform:uppercase; letter-spacing:1px; margin-bottom:4px; }
+.indirizzo { font-size:0.77rem; color:#777; margin:3px 0; line-height:1.4; }
+.orari-pill { display:inline-block; background:#f0f7ee; color:var(--verde); font-size:0.68rem; padding:3px 9px; border-radius:9px; margin-top:4px; line-height:1.4; }
+.contatti-azioni { display:flex; flex-wrap:wrap; gap:7px; margin-top:9px; }
+.btn-azione { display:inline-flex; align-items:center; gap:4px; padding:8px 12px; border-radius:9px; font-size:0.74rem; font-weight:500; text-decoration:none; border:none; cursor:pointer; font-family:'DM Sans',sans-serif; }
+.btn-azione:active { opacity:0.7; }
+.btn-tel { background:#e8f4e8; color:var(--verde); }
+.btn-web { background:var(--crema); color:var(--marrone); }
+.btn-waze { background:#1ABCEF; color:white; }
+.btn-gmap { background:#4285F4; color:white; }
+.btn-email { background:#fef3e2; color:#b07d20; }
+
+/* MAPPA */
+.mappa-header { padding:14px 14px 8px; max-width:600px; margin:0 auto; }
+.mappa-header h2 { font-family:'Playfair Display',serif; font-size:1.1rem; color:var(--verde); }
+.mappa-header p { font-size:0.77rem; color:var(--grigio); margin-top:3px; }
+#map { width:100%; height:52vw; min-height:260px; max-height:420px; }
+.luoghi-lista { max-width:600px; margin:0 auto; padding:10px 14px; }
+.luogo-item { background:white; border-radius:13px; box-shadow:0 2px 9px var(--ombra); padding:12px 14px; margin-bottom:9px; display:flex; align-items:flex-start; gap:10px; }
+.luogo-num { width:25px; height:25px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:0.67rem; font-weight:600; flex-shrink:0; }
+.luogo-num.att { background:var(--verde); color:white; }
+.luogo-num.hotel { background:var(--ocra); color:white; }
+.luogo-info { flex:1; }
+.luogo-info h3 { font-size:0.86rem; font-weight:500; }
+.g-tag { font-size:0.68rem; color:var(--grigio); margin-top:1px; }
+.luogo-azioni { display:flex; gap:6px; margin-top:7px; flex-wrap:wrap; }
+.btn-sm { display:inline-flex; align-items:center; gap:4px; padding:6px 11px; border-radius:8px; font-size:0.7rem; font-weight:500; text-decoration:none; border:none; cursor:pointer; font-family:'DM Sans',sans-serif; }
+.btn-sm:active { opacity:0.7; }
+.btn-sm.waze { background:#1ABCEF; color:white; }
+.btn-sm.gmap { background:#4285F4; color:white; }
+.map-legend { display:flex; gap:14px; padding:8px 14px 4px; max-width:600px; margin:0 auto; font-size:0.72rem; color:var(--grigio); align-items:center; }
+.leg-dot { width:12px; height:12px; border-radius:50%; flex-shrink:0; }
+</style>
+</head>
+<body>
+
+<div id="fixed-header">
+  <h1>Abruzzo 🐺</h1>
+  <div class="sub">26 Luglio – 2 Agosto 2026</div>
+</div>
+
+<div id="fixed-tabs">
+  <button class="main-tab active" onclick="apriScheda('itinerario',this)"><span class="ti">🗓</span>Itinerario</button>
+  <button class="main-tab" onclick="apriScheda('contatti',this)"><span class="ti">📋</span>Contatti</button>
+  <button class="main-tab" onclick="apriScheda('mappa',this)"><span class="ti">🗺</span>Mappa</button>
+</div>
+
+<div id="fixed-days">
+  <button class="nav-btn active" onclick="scorriGiorno('g1',this)">G1 Viaggio</button>
+  <button class="nav-btn" onclick="scorriGiorno('g2',this)">G2 Camosciara</button>
+  <button class="nav-btn" onclick="scorriGiorno('g3',this)">G3 Val Fondillo</button>
+  <button class="nav-btn" onclick="scorriGiorno('g4',this)">G4 Scanno</button>
+  <button class="nav-btn" onclick="scorriGiorno('g5',this)">G5 Orso</button>
+  <button class="nav-btn" onclick="scorriGiorno('g6',this)">G6 Tirino</button>
+  <button class="nav-btn" onclick="scorriGiorno('g7',this)">G7 Calascio</button>
+  <button class="nav-btn" onclick="scorriGiorno('g8',this)">G8 Gran Sasso</button>
+</div>
+
+<div id="scroll-area">
+<!-- ═══════════════════ ITINERARIO ═══════════════════ -->
+<div class="scheda attiva" id="scheda-itinerario">
+<div class="scheda-inner">
+
+<!-- G1 -->
+<div class="viaggio-card" id="g1">
+  <h2>🚗 Giorno 1 — Il Grande Viaggio</h2>
+  <div class="data-badge">Sabato 26 luglio · Giarre → Barrea</div>
+  <div class="narrativa" style="background:rgba(255,255,255,0.1);border-radius:10px;margin-bottom:12px;">
+    <strong>Il viaggio inizia presto</strong>
+    Partite da Giarre all'alba, quando il traffico è ancora moderato. Attraversate lo Stretto di Messina, risalite la Calabria, tagliate la Campania. Dopo otto ore di autostrada e qualche breve sosta, arrivate nel tardo pomeriggio a Barrea. Il paese vi accoglie arroccato su uno sperone di roccia, con il lago artificiale che riflette i colori del tramonto sotto di voi. Prima ancora di disfare i bagagli, cinque minuti a piedi su per i vicoli in pietra fino al Castello Medievale: il panorama sul lago con le montagne del parco all'orizzonte vi dirà che il viaggio è davvero iniziato.
+  </div>
+  <div class="tappe">
+    <div class="tappa"><div class="tappa-dot"></div><span><strong>Giarre (CT)</strong> — Partenza ore 5:00–6:00</span></div>
+    <div class="tappa-line"></div>
+    <div class="tappa"><div class="tappa-dot"></div><span><strong>Villa San Giovanni</strong> — Traghetto</span></div>
+    <div class="tappa-line"></div>
+    <div class="tappa"><div class="tappa-dot"></div><span><strong>Napoli / Caserta</strong> — Sosta pranzo</span></div>
+    <div class="tappa-line"></div>
+    <div class="tappa"><div class="tappa-dot"></div><span><strong>Castel di Sangro</strong> — Uscita A25, SS83</span></div>
+    <div class="tappa-line"></div>
+    <div class="tappa"><div class="tappa-dot"></div><span><strong>Barrea</strong> — Arrivo ~15:00–16:00</span></div>
+  </div>
+  <div class="consiglio" style="margin-top:11px;background:rgba(255,255,255,0.12);color:white;">
+    <strong>💡 Sera all'arrivo</strong>
+    Castello di Barrea al tramonto (5 min a piedi dall'hotel), poi cena. Il castello è nel centro storico — nessuno spostamento in auto necessario.
+  </div>
+  <div style="margin-top:12px;background:rgba(255,255,255,0.1);border-radius:10px;padding:10px 12px;display:flex;align-items:center;gap:10px;">
+    <span style="font-size:1.1rem;">🏨</span>
+    <div>
+      <div style="font-size:0.82rem;font-weight:500;color:white;">Ostello Hotel degli Elfi — Barrea</div>
+      <div style="font-size:0.72rem;opacity:0.7;margin-top:1px;">Notte 1</div>
+    </div>
+  </div>
+</div>
+
+<!-- G2 -->
+<div class="giorno" id="g2">
+  <div class="giorno-header">
+    <div class="giorno-num">02</div>
+    <div class="giorno-titolo"><h2>Camosciara &amp; Lupo</h2><p>Civitella Alfedena · PNALM</p><div class="giorno-data">Domenica 27 luglio</div></div>
+  </div>
+  <div class="giorno-body">
+    <div class="narrativa">
+      <strong>I camosci, la cascata e i lupi di Civitella</strong>
+      Prima colazione all'hotel e via verso la Riserva Naturale della Camosciara, uno dei luoghi più selvaggi del Parco Nazionale d'Abruzzo, Lazio e Molise. Il sentiero segue il torrente tra faggi secolari fino alla Cascata delle Ninfe — tre chilometri facili che un bambino di sette anni percorre senza difficoltà, e i camosci d'Abruzzo sono così abituati alla presenza umana che a volte si lasciano avvicinare a pochi metri. Nel pomeriggio, a Civitella Alfedena, l'Area Faunistica del Lupo: l'unico posto in Italia dove potete osservare un branco di lupi appenninici a distanza ravvicinata in sicurezza. Per il bambino sarà uno dei momenti più intensi del viaggio. Sulla strada del rientro, il belvedere sul Lago di Barrea — uno specchio blu intenso circondato dai monti del parco, con il borgo che si riflette nell'acqua.
+    </div>
+    <div class="sezione">
+      <div class="sezione-titolo"><span>🌿</span> Mattina — La Camosciara</div>
+      <div class="attivita">
+        <h3>Riserva Naturale La Camosciara</h3>
+        <p>Sentiero principale (4 km A/R) fino alla <strong>Cascata delle Ninfe</strong>. Camosci d'Abruzzo, cervi e aquile reali frequenti. Trenino turistico disponibile come alternativa alla camminata.</p>
+        <div class="dettagli"><span class="tag orari">9:00–19:00 tutti i giorni</span><span class="tag">Accesso gratuito · Parcheggio 5€</span></div>
+        <a class="link-btn" href="https://www.parcoabruzzo.it" target="_blank">→ parcoabruzzo.it</a>
+      </div>
+    </div>
+    <div class="sezione">
+      <div class="sezione-titolo"><span>🐺</span> Pomeriggio — Area Faunistica del Lupo</div>
+      <div class="attivita">
+        <h3>Area Faunistica del Lupo + Museo del Lupo</h3>
+        <p>Lupi appenninici osservabili da passerelle sopraelevate in area semi-naturale. Incluso il Museo del Lupo Appenninico con materiali pensati anche per i più piccoli. Il borgo medievale di Civitella merita una passeggiata.</p>
+        <div class="dettagli"><span class="tag orari">Mar–Dom 10:00–13:30 / 14:30–18:00</span><span class="tag">Gratuito</span></div>
+      </div>
+    </div>
+    <div class="consiglio"><strong>🦊 Animali del giorno</strong>Camoscio d'Abruzzo · Cervo nobile · Aquila reale (Camosciara) · Lupo appenninico (area faunistica)</div>
+    <div class="sezione" style="margin-top:14px;">
+      <div class="sezione-titolo"><span>🍽️</span> Cena — Barrea</div>
+      <div class="ristorante"><h3>Il Borgo Antico</h3><p>Tegamino al tartufo, arrosticini, tiramisù artigianale. Pochi tavoli: <strong>prenotare in anticipo.</strong></p><a class="link-btn" href="tel:+393881235190">📞 388 123 5190</a></div>
+      <div class="ristorante"><h3>Per I Vicoli</h3><p>Arrosticini alla brace, antipasti della casa. Porzioni generose, ambiente rustico.</p><a class="link-btn" href="tel:+390864882 82">📞 0864 88282</a></div>
+    </div>
+    <div class="alloggio-badge">
+      <div class="ab-ico">🏨</div>
+      <div class="ab-info">
+        <div class="ab-nome">Ostello Hotel degli Elfi — Barrea</div>
+        <div class="ab-note">Notte 2</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- G3 -->
+<div class="giorno" id="g3">
+  <div class="giorno-header">
+    <div class="giorno-num">03</div>
+    <div class="giorno-titolo"><h2>Val Fondillo &amp; Pomeriggio Libero</h2><p>Opi · Barrea · PNALM</p><div class="giorno-data">Lunedì 28 luglio</div></div>
+  </div>
+  <div class="giorno-body">
+    <div class="narrativa">
+      <strong>Le faggete millenarie e un pomeriggio senza programma (con sorpresa?)</strong>
+      La Val Fondillo è la parte più remota e silenziosa del parco. Si parcheggia all'ingresso e si cammina lungo il torrente tra faggi che hanno secoli di storia, in una valle così stretta che d'estate il sole la raggiunge solo a mezzogiorno. Questa è una delle zone con la più alta densità di orso marsicano di tutto il parco — non è raro trovare impronte fresche nel fango lungo il sentiero. Non vedrete l'orso, quasi certamente, ma sapere che è lì cambia il modo in cui si cammina. Il pomeriggio è libero: potete salire a Opi, un borgo di 130 abitanti arroccato su un colle con una vista sul canyon del Sangro che toglie il fiato, oppure semplicemente gelateria, lago e relax. Avete un pomeriggio libero senza programma, da spendere come preferite.
+    </div>
+    <div class="sezione">
+      <div class="sezione-titolo"><span>🌲</span> Mattina — Val Fondillo</div>
+      <div class="attivita">
+        <h3>Val Fondillo</h3>
+        <p>Faggete millenarie lungo il torrente (2h, bassa difficoltà). Alta probabilità di avvistare cervi, caprioli e cinghiali. Personale del parco disponibile all'ingresso per consigli.</p>
+        <div class="dettagli"><span class="tag">Parcheggio 5€</span><span class="tag">Difficoltà: facile</span><span class="tag">Scarpe da trekking</span></div>
+      </div>
+      <div class="consiglio"><strong>🐻 Orso Marsicano</strong>Val Fondillo è una delle zone con più alta frequentazione dell'orso. Avvistamenti più probabili all'alba o al tramonto. Non lasciate cibo incustodito.</div>
+    </div>
+    <div class="sezione">
+      <div class="sezione-titolo"><span>🍽️</span> Pranzo — Opi</div>
+      <div class="ristorante"><h3>Ristorante Il Camoscio — Opi</h3><p>Cucina tipica abruzzese a pochi minuti da Val Fondillo. Ambiente familiare.</p></div>
+    </div>
+    <div class="sezione">
+      <div class="sezione-titolo"><span>🌅</span> Pomeriggio Libero</div>
+      <div class="attivita">
+        <h3>Opi oppure Lago di Barrea</h3>
+        <p>Opi è arroccata su un colle a 15 minuti da Villetta Barrea: vista sul canyon del Sangro unica, pochissimi turisti. In alternativa: gelateria, sponde del lago, relax totale. Avete già visto tutto il necessario — questo è il giorno per respirare.</p>
+      </div>
+    </div>
+    <div class="alloggio-badge">
+      <div class="ab-ico">🏨</div>
+      <div class="ab-info">
+        <div class="ab-nome">Ostello Hotel degli Elfi — Barrea</div>
+        <div class="ab-note">Notte 3</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- G4 -->
+<div class="giorno" id="g4">
+  <div class="giorno-header">
+    <div class="giorno-num">04</div>
+    <div class="giorno-titolo"><h2>Scanno e il Lago a Cuore</h2><p>Lago · Sentiero · Borgo Medievale</p><div class="giorno-data">Martedì 29 luglio</div></div>
+  </div>
+  <div class="giorno-body">
+    <div class="narrativa">
+      <strong>Il lago più romantico d'Italia</strong>
+      Lasciate Barrea dopo colazione e in quaranta minuti di strada panoramica siete a Scanno. L'Hotel Garni del Lago è direttamente sul lago — uscite con le scarpe da trekking già ai piedi e attaccate subito il Sentiero del Cuore. La salita al punto panoramico richiede meno di un'ora e rivela qualcosa di quasi incredibile: il lago di Scanno ha la forma perfetta di un cuore. Nessun artificio umano — è la morfologia naturale dei due torrenti che lo alimentano. Pranzo nel borgo medievale, uno dei più belli d'Italia. Nel pomeriggio il paese è vostro, senza la folla dei turisti giornalieri. La sera, Scanno illuminata è un'altra cosa: cenate tardi, passeggiate, comprate i torcetti e la confettura di rosa canina.
+    </div>
+    <div class="sezione">
+      <div class="sezione-titolo"><span>💚</span> Mattina — Sentiero del Cuore</div>
+      <div class="attivita">
+        <h3>Lago di Scanno &amp; Sentiero del Cuore</h3>
+        <p>Il sentiero parte da Viale del Lago (davanti all'hotel) e sale al punto panoramico in 30–50 min. La forma a cuore è visibile solo dall'alto. Adatto ai bambini, due fontanelle lungo il percorso.</p>
+        <div class="dettagli"><span class="tag orari">Sempre accessibile</span><span class="tag">Difficoltà: facile/media · 50 min A/R</span></div>
+      </div>
+    </div>
+    <div class="sezione">
+      <div class="sezione-titolo"><span>🍽️</span> Pranzo</div>
+      <div class="ristorante"><h3>Trattoria Il Vecchio Mulino</h3><p>Cazzillitti e foje (specialità uniche di Scanno), formaggi di pecora, pasta alla chitarra. Tutti i giorni.</p><a class="link-btn" href="tel:+390864747219">📞 0864 747219</a></div>
+      <div class="ristorante"><h3>La Porta</h3><p>Cucina semplice e straordinaria. Fettuccine ai funghi, dessert casalinghi. <em>Solo ven sera, sab–dom pranzo.</em></p><a class="link-btn" href="tel:+390864747280">📞 0864 747280</a></div>
+    </div>
+    <div class="sezione">
+      <div class="sezione-titolo"><span>🏘️</span> Pomeriggio — Borgo Medievale</div>
+      <div class="attivita">
+        <h3>Centro Storico di Scanno</h3>
+        <p>Vicoli medievali, chiesa di Santa Maria della Valle, donne in costume tradizionale. Da assaggiare: torcetti di Scanno e confettura di rosa canina da portare a casa.</p>
+      </div>
+    </div>
+    <div class="alloggio-badge">
+      <div class="ab-ico">🏨</div>
+      <div class="ab-info">
+        <div class="ab-nome">Hotel Garni del Lago — Scanno</div>
+        <div class="ab-note">Notte 4</div>
+        <a href="tel:+390864747155">📞 0864 747155</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- G5 -->
+<div class="giorno" id="g5">
+  <div class="giorno-header">
+    <div class="giorno-num">05</div>
+    <div class="giorno-titolo"><h2>Orso · Sulmona · L'Aquila</h2><p>Palena · Sulmona · Transfer</p><div class="giorno-data">Mercoledì 30 luglio</div></div>
+  </div>
+  <div class="giorno-body">
+    <div class="narrativa">
+      <strong>Gli orsi di Palena, i confetti di Sulmona e la prima sera all'Aquila</strong>
+      Da Scanno a Palena è un'ora e dieci di strada tra i contrafforti della Majella. Al Museo dell'Orso vi aspetta la visita guidata per incontrare Iris e Margherita, due sorelle orse marsicane che vivono nell'area faunistica dopo aver perso la madre da cucciole. Le guide raccontano la biologia dell'orso con una passione che arriva anche ai bambini — è una delle esperienze più autentiche di tutto il viaggio. Pranzo a Roccaraso sul tragitto. Poi Sulmona, esattamente sulla vostra strada verso L'Aquila: una sosta in una città medievale di rara bellezza, dove l'acquedotto romano attraversa il centro storico e le confetterie sono botteghe d'artigianato. Comprate i confetti. Arrivo a L'Aquila in serata.
+    </div>
+    <div class="sezione">
+      <div class="sezione-titolo"><span>🐻</span> Mattina — Orso Bruno di Palena</div>
+      <div class="attivita">
+        <h3>Area Faunistica dell'Orso Bruno — Palena</h3>
+        <p>Visita guidata obbligatoria per osservare Iris e Margherita, due orse marsicane. Guide appassionatissime, esperienza memorabile per il bambino. <strong>Prenotazione obbligatoria!</strong></p>
+        <div class="dettagli"><span class="tag">Visita guidata obbligatoria</span><span class="tag">~8€ a persona</span></div>
+        <a class="link-btn" href="tel:+393398629165">📞 339 862 9165</a>
+      </div>
+    </div>
+    <div class="sezione">
+      <div class="sezione-titolo"><span>🍽️</span> Pranzo — Roccaraso (sul tragitto)</div>
+      <div class="ristorante"><h3>Ristorante La Staffa — Roccaraso</h3><p>Cucina tradizionale abruzzese, porzioni abbondanti. Tutti i giorni a pranzo.</p><a class="link-btn" href="tel:+393456909 09">📞 345 690 1909</a></div>
+    </div>
+    <div class="sezione">
+      <div class="sezione-titolo"><span>🏛️</span> Pomeriggio — Sosta a Sulmona</div>
+      <div class="attivita">
+        <h3>Centro Storico di Sulmona</h3>
+        <p>Esattamente sulla strada per L'Aquila — non è una deviazione. Città medievale con antico acquedotto nel centro. Famosa per i <strong>confetti di Sulmona</strong>: comprateli.</p>
+        <div class="dettagli"><span class="tag">Sosta 1–1.5h</span><span class="tag">Parcheggio fuori mura</span></div>
+      </div>
+    </div>
+    <div class="alloggio-badge">
+      <div class="ab-ico">🏨</div>
+      <div class="ab-info">
+        <div class="ab-nome">Magione Papale Relais — L'Aquila</div>
+        <div class="ab-note">Notte 5</div>
+        <a href="tel:+390862419888">📞 0862 419888</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- G6 -->
+<div class="giorno" id="g6">
+  <div class="giorno-header">
+    <div class="giorno-num">06</div>
+    <div class="giorno-titolo"><h2>Canoa sul Tirino &amp; 99 Cannelle</h2><p>Capestrano · L'Aquila</p><div class="giorno-data">Giovedì 31 luglio</div></div>
+  </div>
+  <div class="giorno-body">
+    <div class="narrativa">
+      <strong>Il fiume più pulito d'Europa e le fontane medievali</strong>
+      Partenza alle 8:30 verso Capestrano, 45 minuti da L'Aquila. Il Bosso è un'esperienza che vale da sola il viaggio: si sale sulle canoe per discendere il Tirino. L'acqua è cristallina come non avete mai visto, trasparente fino al fondo: trote che nuotano intorno alle canoe, aironi in piedi sulle rive, martin pescatori che frecciano tra i canneti. Per il bambino sarà probabilmente il giorno preferito del viaggio intero. Rientro a L'Aquila nel primo pomeriggio: freschi e rigenerati, andate a piedi fino alla Fontana delle 99 Cannelle — il bambino le conterà tutte.
+    </div>
+    <div class="sezione">
+      <div class="sezione-titolo"><span>🛶</span> Mattina + Pranzo — Il Bosso a Capestrano</div>
+      <div class="attivita">
+        <h3>Il Bosso | Canoa sul Fiume Tirino ★★★★★</h3>
+        <p>4.9/5 su oltre 1.600 recensioni. <strong>Pranzo con piatti allo zafferano aquilano incluso</strong> + discesa in canoa sul Tirino. Guide eccezionali. Bambini sopra i 6 anni benvenuti. Vestiti che possano bagnarsi, scarpe chiuse.</p>
+        <div class="dettagli"><span class="tag">Prenotazione obbligatoria</span><span class="tag">~40€/persona (pranzo incluso)</span><span class="tag orari">9:00–17:00</span></div>
+        <a class="link-btn" href="https://www.ilbosso.it" target="_blank">→ ilbosso.it</a>
+        <a class="link-btn" href="tel:+390859808009">📞 085 980 8009</a>
+      </div>
+    </div>
+    <div class="sezione">
+      <div class="sezione-titolo"><span>⛲</span> Pomeriggio — L'Aquila</div>
+      <div class="attivita">
+        <h3>Fontana delle 99 Cannelle</h3>
+        <p>Monumento medievale del XIII sec.: 99 mascheroni di pietra che zampillano acqua in un bacino quadrangolare. Il bambino li conterà tutti. Chiesa romanica di San Vito accanto. Passeggiata nel centro storico de L'Aquila.</p>
+        <div class="dettagli"><span class="tag orari">Sempre accessibile</span><span class="tag">Gratuito</span></div>
+      </div>
+    </div>
+    <div class="alloggio-badge">
+      <div class="ab-ico">🏨</div>
+      <div class="ab-info">
+        <div class="ab-nome">Magione Papale Relais — L'Aquila</div>
+        <div class="ab-note">Notte 6</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- G7 -->
+<div class="giorno" id="g7">
+  <div class="giorno-header">
+    <div class="giorno-num">07</div>
+    <div class="giorno-titolo"><h2>Rocca Calascio &amp; Grotte di Stiffe</h2><p>Calascio · San Demetrio ne' Vestini</p><div class="giorno-data">Venerdì 1 agosto</div></div>
+  </div>
+  <div class="giorno-body">
+    <div class="narrativa">
+      <strong>La fortezza nel cielo e il fiume sotterraneo</strong>
+      Partenza alle 8:30 verso Calascio. Rocca Calascio a 1460 metri è la fortezza medievale più alta d'Italia — set di Lady Hawke e Il nome della rosa. Venti minuti di sentiero in salita dal parcheggio e siete su: la vista a 360 gradi su Gran Sasso, Majella e Campo Imperatore è qualcosa che difficilmente dimenticherete. Scendendo, una sosta a Santo Stefano di Sessanio, borgo che sembra fermo al Quattrocento. Nel pomeriggio le Grotte di Stiffe: un sistema carsico con un fiume sotterraneo, cascate interne e stalattiti illuminate. La temperatura è 12 gradi tutto l'anno — portate le giacche, anche se fuori ci sono 35 gradi. Per il bambino è un mondo parallelo: il suono dell'acqua che scorre nel buio, i pipistrelli che sfrecciano, le stalagmiti che crescono di un centimetro ogni cent'anni.
+    </div>
+    <div class="sezione">
+      <div class="sezione-titolo"><span>🏰</span> Mattina — Rocca Calascio</div>
+      <div class="attivita">
+        <h3>Rocca Calascio (1460 m) ★★★★★</h3>
+        <p>Partenza 8:30 per arrivare prima del caldo e delle file. Parcheggio + 20 min a piedi in salita. Vista a 360° su Gran Sasso e Majella. Ingresso gratuito. Sosta a Santo Stefano di Sessanio (5 km) per un caffè.</p>
+        <div class="dettagli"><span class="tag orari">Sempre aperto</span><span class="tag">Ingresso gratuito</span><span class="tag">20 min dal parcheggio</span></div>
+      </div>
+    </div>
+    <div class="sezione">
+      <div class="sezione-titolo"><span>🦇</span> Pomeriggio — Grotte di Stiffe</div>
+      <div class="attivita">
+        <h3>Grotte di Stiffe ★★★★½</h3>
+        <p>Fiume sotterraneo, cascate interne, stalattiti e stalagmiti. Percorso guidato 700m A/R (~1.5h). Le grotte sono sul percorso di rientro verso L'Aquila — giornata ad anello perfetta. <strong>12°C dentro — portare giacca anche in agosto!</strong></p>
+        <div class="dettagli"><span class="tag orari">10:00–18:00</span><span class="tag">~13€/persona</span><span class="tag">Prenotare online</span><span class="tag">🧥 Giacca!</span></div>
+        <a class="link-btn" href="https://www.grottedistiffe.it" target="_blank">→ grottedistiffe.it</a>
+        <a class="link-btn" href="tel:+390862583798">📞 0862 583798</a>
+      </div>
+    </div>
+    <div class="alloggio-badge">
+      <div class="ab-ico">🏨</div>
+      <div class="ab-info">
+        <div class="ab-nome">Magione Papale Relais — L'Aquila</div>
+        <div class="ab-note">Notte 7</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- G8 -->
+<div class="giorno" id="g8">
+  <div class="giorno-header">
+    <div class="giorno-num">08</div>
+    <div class="giorno-titolo"><h2>Campo Imperatore &amp; Rientro</h2><p>Gran Sasso · Partenza entro 13:00</p><div class="giorno-data">Sabato 2 agosto</div></div>
+  </div>
+  <div class="giorno-body">
+    <div class="narrativa">
+      <strong>Il piccolo Tibet e il lungo viaggio di ritorno</strong>
+      Ultima mattina. Partenza alle 8:00 verso l'Assergi: in venti minuti siete alla funivia che sale a Campo Imperatore, l'altopiano a 2135 metri che i pastori abruzzesi chiamano "il piccolo Tibet". Lassù il paesaggio è lunare — niente alberi, solo erba, roccia, cielo. In agosto fiorisce di genziane blu e stelle alpine. Le aquile reali sorvolano l'altopiano ogni mattina. C'è l'Osservatorio Astronomico, e il grande albergo dove Mussolini fu tenuto prigioniero nel 1943 prima di essere liberato dai tedeschi in un'operazione entrata nella storia. Pranzo al rifugio. Discesa entro le 12:30, bagagli, in viaggio entro le 13:30. Il rientro è lungo — ma avete il tramonto siciliano ad aspettarvi.
+    </div>
+    <div class="sezione">
+      <div class="sezione-titolo"><span>🚡</span> Mattina — Campo Imperatore</div>
+      <div class="attivita">
+        <h3>Funivia Campo Imperatore (2135 m)</h3>
+        <p>Stazione di Assergi, 20 min dalla Magione Papale. Osservatorio Astronomico, hotel storico, sentieri per famiglie, genziane in fiore. Aquile reali e camosci frequenti sull'altopiano.</p>
+        <div class="dettagli"><span class="tag orari">8:00–19:00</span><span class="tag">~5–7€ A/R/persona</span><span class="tag">🧥 Giacca a vento</span></div>
+        <a class="link-btn" href="https://www.funiviecampoimperatore.it" target="_blank">→ Verifica operatività</a>
+      </div>
+      <div class="consiglio"><strong>⏰ Disciplina sugli orari!</strong>Partire dalla cima non oltre le 12:30. Pranzo al rifugio o a valle. In viaggio da L'Aquila entro le 13:30 per arrivare allo Stretto entro le 21:00.</div>
+    </div>
+    <div class="sezione">
+      <div class="sezione-titolo"><span>🍽️</span> Pranzo in quota</div>
+      <div class="ristorante"><h3>Rifugio Campo Imperatore</h3><p>Zuppe di legumi, lenticchie di Santo Stefano, pecorino d'altura a 2135m.</p></div>
+    </div>
+    <div class="sezione">
+      <div class="sezione-titolo"><span>🚗</span> Pomeriggio — Rientro a Giarre</div>
+      <div class="attivita">
+        <h3>L'Aquila → Giarre (CT) · ~700 km</h3>
+        <p>A24 → A1 → A3. Sosta a Salerno o Cosenza per cena. Traghetto Caronte a Villa San Giovanni. Arrivo a Giarre in tarda serata.</p>
+        <a class="link-btn" href="https://www.carontetourist.it" target="_blank">→ Prenota traghetto ritorno</a>
+      </div>
+    </div>
+    <div class="box-consigli">
+      <h2>📋 Consigli Pratici</h2>
+      <div class="consigli-grid">
+        <div class="consiglio-item"><strong>🎫 Prenotazioni urgenti</strong>Orso Palena · Grotte di Stiffe · Il Bosso · Il Borgo Antico Barrea. Fine luglio è alta stagione: prenotate subito.</div>
+        <div class="consiglio-item"><strong>🐾 Per il bambino</strong>Binocolo indispensabile. App iNaturalist per riconoscere specie. Giacca a ogni escursione in quota (Campo Imperatore e Stiffe).</div>
+        <div class="consiglio-item"><strong>🍴 Da non perdere</strong>Arrosticini · Pasta alla chitarra · Zafferano aquilano · Confetti di Sulmona · Pecorino di fossa · Tartufo nero · Montepulciano d'Abruzzo</div>
+        <div class="consiglio-item"><strong>🎒 Zaino base</strong>Scarpe da trekking per tutti · Giacche a vento · Crema solare · Borraccia · Repellente · Binocolo</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</div><!-- /scheda-inner -->
+</div><!-- /scheda-itinerario -->
+
+
+<!-- ═══════════════════ CONTATTI ═══════════════════ -->
+<div class="scheda" id="scheda-contatti">
+<div class="scheda-inner" style="padding-top:12px;">
+
+  <div class="contatti-group">
+    <div class="contatti-group-title">🏨 Alloggi Prenotati</div>
+
+    <div class="contatto-card">
+      <div class="tipo">Hotel · Notti 1–2–3 · 26–29 luglio</div>
+      <h3>Ostello Hotel degli Elfi</h3>
+      <div class="indirizzo">📍 Via Roma 5, Barrea (AQ)</div>
+      <div class="orari-pill">Check-in 26 lug · Check-out 29 lug mattina</div>
+      <div class="contatti-azioni">
+        <a class="btn-azione btn-tel" href="tel:+390864888046">📞 0864 888046</a>
+        <a class="btn-azione btn-web" href="https://www.hoteldeglielfi.it" target="_blank">🌐 Sito</a>
+        <a class="btn-azione btn-waze" href="waze://?ll=41.7577,13.9908&navigate=yes">🧭 Waze</a>
+        <a class="btn-azione btn-gmap" href="https://www.google.com/maps/search/?api=1&query=41.7577,13.9908">🗺 Maps</a>
+      </div>
+    </div>
+
+    <div class="contatto-card">
+      <div class="tipo">Hotel · Notte 4 · 29–30 luglio</div>
+      <h3>Hotel Garni del Lago</h3>
+      <div class="indirizzo">📍 Viale del Lago, Scanno (AQ)</div>
+      <div class="orari-pill">Check-in 29 lug pomeriggio · Check-out 30 lug mattina</div>
+      <div class="contatti-azioni">
+        <a class="btn-azione btn-tel" href="tel:+390864747155">📞 0864 747155</a>
+        <a class="btn-azione btn-waze" href="waze://?ll=41.9053,13.8745&navigate=yes">🧭 Waze</a>
+        <a class="btn-azione btn-gmap" href="https://www.google.com/maps/search/?api=1&query=41.9053,13.8745">🗺 Maps</a>
+      </div>
+    </div>
+
+    <div class="contatto-card">
+      <div class="tipo">Relais · Notti 5–6–7 · 30 lug–2 ago</div>
+      <h3>Magione Papale Relais</h3>
+      <div class="indirizzo">📍 Via Leosini 9, L'Aquila</div>
+      <div class="orari-pill">Check-in 30 lug · Check-out 2 ago mattina presto</div>
+      <div class="contatti-azioni">
+        <a class="btn-azione btn-tel" href="tel:+390862419888">📞 0862 419888</a>
+        <a class="btn-azione btn-web" href="https://www.magionepapale.it" target="_blank">🌐 Sito</a>
+        <a class="btn-azione btn-waze" href="waze://?ll=42.3517,13.3992&navigate=yes">🧭 Waze</a>
+        <a class="btn-azione btn-gmap" href="https://www.google.com/maps/search/?api=1&query=42.3517,13.3992">🗺 Maps</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="contatti-group">
+    <div class="contatti-group-title">🌿 Parco Nazionale &amp; Riserve</div>
+    <div class="contatto-card">
+      <div class="tipo">Riserva Naturale · G2 · Civitella Alfedena</div>
+      <h3>Riserva Naturale La Camosciara</h3>
+      <div class="indirizzo">📍 Via Gravare, Civitella Alfedena (AQ)</div>
+      <div class="orari-pill">9:00–19:00 tutti i giorni · Parcheggio 5€</div>
+      <div class="contatti-azioni">
+        <a class="btn-azione btn-tel" href="tel:+393492313692">📞 349 231 3692</a>
+        <a class="btn-azione btn-web" href="https://www.parcoabruzzo.it" target="_blank">🌐 Sito</a>
+        <a class="btn-azione btn-waze" href="waze://?ll=41.7799793,13.906024&navigate=yes">🧭 Waze</a>
+        <a class="btn-azione btn-gmap" href="https://www.google.com/maps/search/?api=1&query=41.7799793,13.906024">🗺 Maps</a>
+      </div>
+    </div>
+    <div class="contatto-card">
+      <div class="tipo">Area Faunistica · G2 · Civitella Alfedena</div>
+      <h3>Area Faunistica del Lupo</h3>
+      <div class="indirizzo">📍 Via Santa Lucia, Civitella Alfedena (AQ)</div>
+      <div class="orari-pill">Mar–Dom 10:00–13:30 / 14:30–18:00 · Gratuito</div>
+      <div class="contatti-azioni">
+        <a class="btn-azione btn-tel" href="tel:+390864890141">📞 0864 890141</a>
+        <a class="btn-azione btn-waze" href="waze://?ll=41.7671797,13.9444412&navigate=yes">🧭 Waze</a>
+        <a class="btn-azione btn-gmap" href="https://www.google.com/maps/search/?api=1&query=41.7671797,13.9444412">🗺 Maps</a>
+      </div>
+    </div>
+    <div class="contatto-card">
+      <div class="tipo">Museo · G2 · Civitella Alfedena</div>
+      <h3>Museo del Lupo Appenninico</h3>
+      <div class="indirizzo">📍 Via Nazionale 45, Civitella Alfedena (AQ)</div>
+      <div class="orari-pill">Mar–Dom 10:00–13:30 / 14:30–18:00</div>
+      <div class="contatti-azioni">
+        <a class="btn-azione btn-tel" href="tel:+393669067503">📞 366 906 7503</a>
+        <a class="btn-azione btn-waze" href="waze://?ll=41.7652461,13.940166&navigate=yes">🧭 Waze</a>
+        <a class="btn-azione btn-gmap" href="https://www.google.com/maps/search/?api=1&query=41.7652461,13.940166">🗺 Maps</a>
+      </div>
+    </div>
+    <div class="contatto-card">
+      <div class="tipo">Valle · G3 · Opi</div>
+      <h3>Val Fondillo</h3>
+      <div class="indirizzo">📍 SS83 km 52, Opi (AQ)</div>
+      <div class="orari-pill">Accesso libero · Parcheggio 5€</div>
+      <div class="contatti-azioni">
+        <a class="btn-azione btn-tel" href="tel:+393347004555">📞 334 700 4555</a>
+        <a class="btn-azione btn-web" href="https://www.parcoabruzzo.it" target="_blank">🌐 Parco</a>
+        <a class="btn-azione btn-waze" href="waze://?ll=41.7793916,13.856781&navigate=yes">🧭 Waze</a>
+        <a class="btn-azione btn-gmap" href="https://www.google.com/maps/search/?api=1&query=41.7793916,13.856781">🗺 Maps</a>
+      </div>
+    </div>
+    <div class="contatto-card">
+      <div class="tipo">Area Faunistica · G5 · Palena</div>
+      <h3>Area Faunistica Orso Bruno — Palena</h3>
+      <div class="indirizzo">📍 Via Colle Veduta, Palena (CH)</div>
+      <div class="orari-pill">⚠️ Visita guidata obbligatoria — Prenotare!</div>
+      <div class="contatti-azioni">
+        <a class="btn-azione btn-tel" href="tel:+393398629165">📞 339 862 9165</a>
+        <a class="btn-azione btn-email" href="mailto:info@comune.palena.ch.it">✉️ Email</a>
+        <a class="btn-azione btn-waze" href="waze://?ll=41.9807908,14.1386188&navigate=yes">🧭 Waze</a>
+        <a class="btn-azione btn-gmap" href="https://www.google.com/maps/search/?api=1&query=41.9807908,14.1386188">🗺 Maps</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="contatti-group">
+    <div class="contatti-group-title">🏰 Monumenti &amp; Attrazioni</div>
+    <div class="contatto-card">
+      <div class="tipo">Castello · G1 sera / G3 · Barrea</div>
+      <h3>Castello Monumentale di Barrea</h3>
+      <div class="indirizzo">📍 Via Castello, Barrea (AQ) · 5 min a piedi dall'Hotel degli Elfi</div>
+      <div class="orari-pill">Sab–Dom 10:00–13:00 / 15:30–19:00</div>
+      <div class="contatti-azioni">
+        <a class="btn-azione btn-tel" href="tel:+393315223226">📞 331 522 3226</a>
+        <a class="btn-azione btn-waze" href="waze://?ll=41.7583076,13.992189&navigate=yes">🧭 Waze</a>
+        <a class="btn-azione btn-gmap" href="https://www.google.com/maps/search/?api=1&query=41.7583076,13.992189">🗺 Maps</a>
+      </div>
+    </div>
+    <div class="contatto-card">
+      <div class="tipo">Lago / Sentiero · G4 · Scanno</div>
+      <h3>Lago di Scanno — Sentiero del Cuore</h3>
+      <div class="indirizzo">📍 Viale del Lago, Scanno (AQ) · davanti all'Hotel Garni del Lago</div>
+      <div class="orari-pill">Sempre accessibile · Gratuito</div>
+      <div class="contatti-azioni">
+        <a class="btn-azione btn-waze" href="waze://?ll=41.9180072,13.8710614&navigate=yes">🧭 Waze</a>
+        <a class="btn-azione btn-gmap" href="https://www.google.com/maps/search/?api=1&query=41.9180072,13.8710614">🗺 Maps</a>
+      </div>
+    </div>
+    <div class="contatto-card">
+      <div class="tipo">Borgo medievale · G4 · Scanno</div>
+      <h3>Centro Storico di Scanno</h3>
+      <div class="indirizzo">📍 Scanno (AQ)</div>
+      <div class="contatti-azioni">
+        <a class="btn-azione btn-tel" href="tel:+390864747247">📞 IAT: 0864 747247</a>
+        <a class="btn-azione btn-waze" href="waze://?ll=41.9027093,13.8823845&navigate=yes">🧭 Waze</a>
+        <a class="btn-azione btn-gmap" href="https://www.google.com/maps/search/?api=1&query=41.9027093,13.8823845">🗺 Maps</a>
+      </div>
+    </div>
+    <div class="contatto-card">
+      <div class="tipo">Centro storico · G5 · Sulmona</div>
+      <h3>Centro Storico di Sulmona</h3>
+      <div class="indirizzo">📍 Sulmona (AQ)</div>
+      <div class="orari-pill">Sul percorso Roccaraso → L'Aquila</div>
+      <div class="contatti-azioni">
+        <a class="btn-azione btn-tel" href="tel:+390864210216">📞 IAT: 0864 210216</a>
+        <a class="btn-azione btn-waze" href="waze://?ll=42.0479231,13.9251558&navigate=yes">🧭 Waze</a>
+        <a class="btn-azione btn-gmap" href="https://www.google.com/maps/search/?api=1&query=42.0479231,13.9251558">🗺 Maps</a>
+      </div>
+    </div>
+    <div class="contatto-card">
+      <div class="tipo">Monumento · G6 · L'Aquila</div>
+      <h3>Fontana delle 99 Cannelle</h3>
+      <div class="indirizzo">📍 Piazza San Vito, L'Aquila</div>
+      <div class="orari-pill">Sempre accessibile · Gratuito</div>
+      <div class="contatti-azioni">
+        <a class="btn-azione btn-waze" href="waze://?ll=42.3496263,13.3895646&navigate=yes">🧭 Waze</a>
+        <a class="btn-azione btn-gmap" href="https://www.google.com/maps/search/?api=1&query=42.3496263,13.3895646">🗺 Maps</a>
+      </div>
+    </div>
+    <div class="contatto-card">
+      <div class="tipo">Castello · G7 · Calascio</div>
+      <h3>Rocca Calascio</h3>
+      <div class="indirizzo">📍 Via della Torre, Calascio (AQ)</div>
+      <div class="orari-pill">Sempre aperto · Ingresso gratuito</div>
+      <div class="contatti-azioni">
+        <a class="btn-azione btn-tel" href="tel:+390862930132">📞 0862 930132</a>
+        <a class="btn-azione btn-waze" href="waze://?ll=42.3288744,13.6888616&navigate=yes">🧭 Waze</a>
+        <a class="btn-azione btn-gmap" href="https://www.google.com/maps/search/?api=1&query=42.3288744,13.6888616">🗺 Maps</a>
+      </div>
+    </div>
+    <div class="contatto-card">
+      <div class="tipo">Borgo · G7 · L'Aquila</div>
+      <h3>Santo Stefano di Sessanio</h3>
+      <div class="indirizzo">📍 Santo Stefano di Sessanio (AQ) · 5 km da Rocca Calascio</div>
+      <div class="contatti-azioni">
+        <a class="btn-azione btn-waze" href="waze://?ll=42.3401788,13.6527462&navigate=yes">🧭 Waze</a>
+        <a class="btn-azione btn-gmap" href="https://www.google.com/maps/search/?api=1&query=42.3401788,13.6527462">🗺 Maps</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="contatti-group">
+    <div class="contatti-group-title">🛶 Escursioni &amp; Grotte</div>
+    <div class="contatto-card">
+      <div class="tipo">Escursioni canoa · G6 · Capestrano</div>
+      <h3>Il Bosso | Canoa sul Tirino</h3>
+      <div class="indirizzo">📍 Via Capodacqua 7, Capestrano (AQ)</div>
+      <div class="orari-pill">9:00–17:00 · ⚠️ Prenotare in anticipo!</div>
+      <div class="contatti-azioni">
+        <a class="btn-azione btn-tel" href="tel:+390859808009">📞 085 980 8009</a>
+        <a class="btn-azione btn-email" href="mailto:info@ilbosso.it">✉️ info@ilbosso.it</a>
+        <a class="btn-azione btn-web" href="https://www.ilbosso.it" target="_blank">🌐 Sito</a>
+        <a class="btn-azione btn-waze" href="waze://?ll=42.285779,13.789363&navigate=yes">🧭 Waze</a>
+        <a class="btn-azione btn-gmap" href="https://www.google.com/maps/search/?api=1&query=42.285779,13.789363">🗺 Maps</a>
+      </div>
+    </div>
+    <div class="contatto-card">
+      <div class="tipo">Grotte · G7 · San Demetrio ne' Vestini</div>
+      <h3>Grotte di Stiffe</h3>
+      <div class="indirizzo">📍 Via del Mulino 2, Stiffe (AQ)</div>
+      <div class="orari-pill">10:00–18:00 · ~13€/persona · 🧥 12°C dentro!</div>
+      <div class="contatti-azioni">
+        <a class="btn-azione btn-tel" href="tel:+390862583798">📞 0862 583798</a>
+        <a class="btn-azione btn-email" href="mailto:info@grottedistiffe.it">✉️ info@grottedistiffe.it</a>
+        <a class="btn-azione btn-web" href="https://www.grottedistiffe.it" target="_blank">🌐 Sito</a>
+        <a class="btn-azione btn-waze" href="waze://?ll=42.254169,13.541162&navigate=yes">🧭 Waze</a>
+        <a class="btn-azione btn-gmap" href="https://www.google.com/maps/search/?api=1&query=42.254169,13.541162">🗺 Maps</a>
+      </div>
+    </div>
+    <div class="contatto-card">
+      <div class="tipo">Impianto risalita · G8 · Gran Sasso</div>
+      <h3>Funivia Campo Imperatore</h3>
+      <div class="indirizzo">📍 Assergi, L'Aquila (stazione a valle)</div>
+      <div class="orari-pill">8:00–19:00 · ~5–7€ A/R · Verificare operatività estiva</div>
+      <div class="contatti-azioni">
+        <a class="btn-azione btn-tel" href="tel:+390862606143">📞 0862 606143</a>
+        <a class="btn-azione btn-web" href="https://www.funiviecampoimperatore.it" target="_blank">🌐 Sito</a>
+        <a class="btn-azione btn-waze" href="waze://?ll=42.442788,13.557719&navigate=yes">🧭 Waze</a>
+        <a class="btn-azione btn-gmap" href="https://www.google.com/maps/search/?api=1&query=42.442788,13.557719">🗺 Maps</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="contatti-group">
+    <div class="contatti-group-title">🍽️ Ristoranti</div>
+    <div class="contatto-card">
+      <div class="tipo">Ristorante · G2/G3 · Barrea</div>
+      <h3>Il Borgo Antico</h3>
+      <div class="indirizzo">📍 Via Stretta 29, Barrea (AQ)</div>
+      <div class="orari-pill">12:15–14:30 / 19:30–21:30 · ⚠️ Prenotare!</div>
+      <div class="contatti-azioni">
+        <a class="btn-azione btn-tel" href="tel:+393881235190">📞 388 123 5190</a>
+        <a class="btn-azione btn-waze" href="waze://?ll=41.7584009,13.9909337&navigate=yes">🧭 Waze</a>
+        <a class="btn-azione btn-gmap" href="https://www.google.com/maps/search/?api=1&query=41.7584009,13.9909337">🗺 Maps</a>
+      </div>
+    </div>
+    <div class="contatto-card">
+      <div class="tipo">Ristorante · G2/G3 · Barrea</div>
+      <h3>Per I Vicoli</h3>
+      <div class="indirizzo">📍 Via Leonardo di Loreto, Barrea (AQ)</div>
+      <div class="contatti-azioni">
+        <a class="btn-azione btn-tel" href="tel:+390864882 82">📞 0864 88282</a>
+        <a class="btn-azione btn-waze" href="waze://?ll=41.75884,13.9905&navigate=yes">🧭 Waze</a>
+        <a class="btn-azione btn-gmap" href="https://www.google.com/maps/search/?api=1&query=41.75884,13.9905">🗺 Maps</a>
+      </div>
+    </div>
+    <div class="contatto-card">
+      <div class="tipo">Trattoria · G4 · Scanno</div>
+      <h3>Il Vecchio Mulino</h3>
+      <div class="indirizzo">📍 Str. Silla 50, Scanno (AQ)</div>
+      <div class="orari-pill">12:00–15:00 / 19:00–23:00 tutti i giorni</div>
+      <div class="contatti-azioni">
+        <a class="btn-azione btn-tel" href="tel:+390864747219">📞 0864 747219</a>
+        <a class="btn-azione btn-waze" href="waze://?ll=41.9027093,13.8823845&navigate=yes">🧭 Waze</a>
+        <a class="btn-azione btn-gmap" href="https://www.google.com/maps/search/?api=1&query=41.9027093,13.8823845">🗺 Maps</a>
+      </div>
+    </div>
+    <div class="contatto-card">
+      <div class="tipo">Ristorante · G4 · Scanno</div>
+      <h3>La Porta</h3>
+      <div class="indirizzo">📍 Via Ciorla 31, Scanno (AQ)</div>
+      <div class="orari-pill">Ven sera · Sab–Dom pranzo · ⚠️ Prenotare!</div>
+      <div class="contatti-azioni">
+        <a class="btn-azione btn-tel" href="tel:+390864747280">📞 0864 747280</a>
+        <a class="btn-azione btn-waze" href="waze://?ll=41.902015,13.882486&navigate=yes">🧭 Waze</a>
+        <a class="btn-azione btn-gmap" href="https://www.google.com/maps/search/?api=1&query=41.902015,13.882486">🗺 Maps</a>
+      </div>
+    </div>
+    <div class="contatto-card">
+      <div class="tipo">Ristorante · G5 · Roccaraso</div>
+      <h3>La Staffa</h3>
+      <div class="indirizzo">📍 Viale Napoli 74, Roccaraso (AQ)</div>
+      <div class="orari-pill">12:30–15:00 / 19:30–23:00 tutti i giorni</div>
+      <div class="contatti-azioni">
+        <a class="btn-azione btn-tel" href="tel:+393456901909">📞 345 690 1909</a>
+        <a class="btn-azione btn-waze" href="waze://?ll=41.8452181,14.0842985&navigate=yes">🧭 Waze</a>
+        <a class="btn-azione btn-gmap" href="https://www.google.com/maps/search/?api=1&query=41.8452181,14.0842985">🗺 Maps</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="contatti-group">
+    <div class="contatti-group-title">⛴️ Logistica</div>
+    <div class="contatto-card">
+      <div class="tipo">Traghetto · Stretto di Messina</div>
+      <h3>Caronte &amp; Tourist</h3>
+      <div class="indirizzo">Villa San Giovanni ↔ Messina</div>
+      <div class="orari-pill">Prenotare A/R in anticipo</div>
+      <div class="contatti-azioni">
+        <a class="btn-azione btn-tel" href="tel:+390965793131">📞 0965 793131</a>
+        <a class="btn-azione btn-web" href="https://www.carontetourist.it" target="_blank">🌐 Prenota online</a>
+      </div>
+    </div>
+  </div>
+
+</div>
+</div><!-- /scheda-contatti -->
+
+
+<!-- ═══════════════════ MAPPA ═══════════════════ -->
+<div class="scheda" id="scheda-mappa">
+  <div class="mappa-header">
+    <h2>🗺 Mappa del Viaggio</h2>
+    <p>Tocca un segnaposto per aprire Waze o Google Maps.</p>
+  </div>
+  <div class="map-legend">
+    <div class="leg-dot" style="background:#2d5a27;"></div><span>Attrazioni</span>
+    <div class="leg-dot" style="background:#c8973a;margin-left:8px;"></div><span>Alloggi</span>
+  </div>
+  <div id="map"></div>
+  <div class="luoghi-lista">
+    <div id="luoghi-list"></div>
+  </div>
+</div>
+
+</div><!-- /scroll-area -->
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+var HDR=58, TABS=46, DAYS=42;
+var scrollArea = document.getElementById('scroll-area');
+var fixedDays  = document.getElementById('fixed-days');
+
+function setScrollTop(conGiorni) {
+  scrollArea.style.top = (conGiorni ? HDR+TABS+DAYS : HDR+TABS) + 'px';
+}
+setScrollTop(true);
+
+function apriScheda(nome, btn) {
+  document.querySelectorAll('.scheda').forEach(function(s){ s.classList.remove('attiva'); });
+  document.querySelectorAll('.main-tab').forEach(function(b){ b.classList.remove('active'); });
+  document.getElementById('scheda-'+nome).classList.add('attiva');
+  btn.classList.add('active');
+  if (nome==='itinerario') { fixedDays.classList.remove('hidden'); setScrollTop(true); }
+  else { fixedDays.classList.add('hidden'); setScrollTop(false); }
+  scrollArea.scrollTop = 0;
+  if (nome==='mappa' && !mappaInizializzata) inizializzaMappa();
+}
+
+function scorriGiorno(id, btn) {
+  document.querySelectorAll('.nav-btn').forEach(function(b){ b.classList.remove('active'); });
+  btn.classList.add('active');
+  var el = document.getElementById(id);
+  if (!el) return;
+  var elTop = el.getBoundingClientRect().top;
+  var areaTop = scrollArea.getBoundingClientRect().top;
+  scrollArea.scrollTo({ top: scrollArea.scrollTop+(elTop-areaTop)-6, behavior:'smooth' });
+}
+
+var mappaInizializzata = false;
+
+// Attrazioni (verde)
+var ATTRAZIONI = [
+  { n:1,  nome:"Riserva La Camosciara",          giorno:"G2 · Mattina",   lat:41.7799793, lng:13.9060240, ico:"🌿" },
+  { n:2,  nome:"Area Faunistica del Lupo",        giorno:"G2 · Pomeriggio",lat:41.7671797, lng:13.9444412, ico:"🐺" },
+  { n:3,  nome:"Museo del Lupo Appenninico",      giorno:"G2 · Pomeriggio",lat:41.7652461, lng:13.9401656, ico:"🏛" },
+  { n:4,  nome:"Val Fondillo",                    giorno:"G3 · Mattina",   lat:41.7793916, lng:13.8567812, ico:"🌲" },
+  { n:5,  nome:"Castello di Barrea",              giorno:"G1 sera / G3",   lat:41.7583076, lng:13.9921886, ico:"🏰" },
+  { n:6,  nome:"Lago di Scanno – Sentiero Cuore", giorno:"G4 · Mattina",   lat:41.9180072, lng:13.8710614, ico:"💚" },
+  { n:7,  nome:"Centro Storico di Scanno",        giorno:"G4 · Pomeriggio",lat:41.9027093, lng:13.8823845, ico:"🏘" },
+  { n:8,  nome:"Area Faunistica Orso – Palena",   giorno:"G5 · Mattina",   lat:41.9807908, lng:14.1386188, ico:"🐻" },
+  { n:9,  nome:"Centro Storico di Sulmona",       giorno:"G5 · Pomeriggio",lat:42.0479231, lng:13.9251558, ico:"🏛" },
+  { n:10, nome:"Fontana delle 99 Cannelle",       giorno:"G6 · Pomeriggio",lat:42.3496263, lng:13.3895646, ico:"⛲" },
+  { n:11, nome:"Il Bosso | Canoa sul Tirino",     giorno:"G6 · Mattina",   lat:42.2855790, lng:13.7893632, ico:"🛶" },
+  { n:12, nome:"Rocca Calascio",                  giorno:"G7 · Mattina",   lat:42.3288744, lng:13.6888616, ico:"🏰" },
+  { n:13, nome:"Santo Stefano di Sessanio",       giorno:"G7 · Mattina",   lat:42.3401788, lng:13.6527462, ico:"🏘" },
+  { n:14, nome:"Grotte di Stiffe",                giorno:"G7 · Pomeriggio",lat:42.2541700, lng:13.5411621, ico:"🦇" },
+  { n:15, nome:"Funivia Campo Imperatore",        giorno:"G8 · Mattina",   lat:42.4427880, lng:13.5577187, ico:"🚡" }
+];
+
+// Alloggi (ocra)
+var ALLOGGI = [
+  { n:"A", nome:"Hotel degli Elfi", note:"Notti 1–3 · 26–29 lug", lat:41.7577, lng:13.9908, ico:"🏨" },
+  { n:"B", nome:"Hotel Garni del Lago", note:"Notte 4 · 29–30 lug", lat:41.9053, lng:13.8745, ico:"🏨" },
+  { n:"C", nome:"Magione Papale Relais", note:"Notti 5–7 · 30 lug–2 ago", lat:42.3517, lng:13.3992, ico:"🏨" }
+];
+
+function inizializzaMappa() {
+  mappaInizializzata = true;
+  var v = '#2d5a27', o = '#c8973a';
+  var mapObj = L.map('map',{zoomControl:true,attributionControl:false}).setView([42.05,13.88],8);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18}).addTo(mapObj);
+  L.control.attribution({prefix:'© OpenStreetMap'}).addTo(mapObj);
+
+  // Attrazioni
+  ATTRAZIONI.forEach(function(l){
+    var html='<div style="background:'+v+';color:white;width:28px;height:28px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);display:flex;align-items:center;justify-content:center;border:2px solid white;box-shadow:0 2px 6px rgba(0,0,0,0.3)"><span style="transform:rotate(45deg);font-size:0.6rem;font-weight:700">'+l.n+'</span></div>';
+    var icon=L.divIcon({className:'',html:html,iconSize:[28,28],iconAnchor:[14,28],popupAnchor:[0,-30]});
+    var w='waze://?ll='+l.lat+','+l.lng+'&navigate=yes';
+    var g='https://www.google.com/maps/search/?api=1&query='+l.lat+','+l.lng;
+    var pop='<div style="font-family:sans-serif;min-width:175px;padding:2px"><div style="font-size:0.62rem;color:#888;text-transform:uppercase;letter-spacing:1px;margin-bottom:2px">'+l.giorno+'</div><strong style="font-size:0.84rem;color:#2a2a1e">'+l.ico+' '+l.nome+'</strong><div style="display:flex;gap:6px;margin-top:9px"><a href="'+w+'" style="background:#1ABCEF;color:white;padding:7px 10px;border-radius:7px;text-decoration:none;font-size:0.7rem;font-weight:500">🧭 Waze</a><a href="'+g+'" style="background:#4285F4;color:white;padding:7px 10px;border-radius:7px;text-decoration:none;font-size:0.7rem;font-weight:500">🗺 Maps</a></div></div>';
+    L.marker([l.lat,l.lng],{icon:icon}).addTo(mapObj).bindPopup(pop,{maxWidth:240,closeButton:false});
+  });
+
+  // Alloggi
+  ALLOGGI.forEach(function(l){
+    var html='<div style="background:'+o+';color:white;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid white;box-shadow:0 2px 6px rgba(0,0,0,0.3);font-size:0.65rem;font-weight:700;">'+l.n+'</div>';
+    var icon=L.divIcon({className:'',html:html,iconSize:[30,30],iconAnchor:[15,15],popupAnchor:[0,-18]});
+    var w='waze://?ll='+l.lat+','+l.lng+'&navigate=yes';
+    var g='https://www.google.com/maps/search/?api=1&query='+l.lat+','+l.lng;
+    var pop='<div style="font-family:sans-serif;min-width:175px;padding:2px"><div style="font-size:0.62rem;color:#c8973a;text-transform:uppercase;letter-spacing:1px;margin-bottom:2px">'+l.note+'</div><strong style="font-size:0.84rem;color:#2a2a1e">🏨 '+l.nome+'</strong><div style="display:flex;gap:6px;margin-top:9px"><a href="'+w+'" style="background:#1ABCEF;color:white;padding:7px 10px;border-radius:7px;text-decoration:none;font-size:0.7rem;font-weight:500">🧭 Waze</a><a href="'+g+'" style="background:#4285F4;color:white;padding:7px 10px;border-radius:7px;text-decoration:none;font-size:0.7rem;font-weight:500">🗺 Maps</a></div></div>';
+    L.marker([l.lat,l.lng],{icon:icon}).addTo(mapObj).bindPopup(pop,{maxWidth:240,closeButton:false});
+  });
+
+  // Linea percorso attrazioni
+  L.polyline(ATTRAZIONI.map(function(l){return[l.lat,l.lng];}),{color:v,weight:2,opacity:0.3,dashArray:'5,6'}).addTo(mapObj);
+  mapObj.fitBounds(ATTRAZIONI.concat(ALLOGGI).map(function(l){return[l.lat,l.lng];}),{padding:[18,18]});
+
+  // Lista sotto mappa
+  var container=document.getElementById('luoghi-list');
+  // Alloggi prima
+  container.innerHTML+='<div style="font-family:\'Playfair Display\',serif;font-size:0.95rem;color:#c8973a;margin:8px 0 6px;padding-bottom:5px;border-bottom:1px solid #f5f0e8;">🏨 Alloggi</div>';
+  ALLOGGI.forEach(function(l){
+    var w='waze://?ll='+l.lat+','+l.lng+'&navigate=yes';
+    var g='https://www.google.com/maps/search/?api=1&query='+l.lat+','+l.lng;
+    container.innerHTML+='<div class="luogo-item"><div class="luogo-num hotel">'+l.n+'</div><div class="luogo-info"><h3>🏨 '+l.nome+'</h3><div class="g-tag">'+l.note+'</div><div class="luogo-azioni"><a class="btn-sm waze" href="'+w+'">🧭 Waze</a><a class="btn-sm gmap" href="'+g+'">🗺 Google Maps</a></div></div></div>';
+  });
+  container.innerHTML+='<div style="font-family:\'Playfair Display\',serif;font-size:0.95rem;color:#2d5a27;margin:14px 0 6px;padding-bottom:5px;border-bottom:1px solid #f5f0e8;">🌿 Attrazioni</div>';
+  ATTRAZIONI.forEach(function(l){
+    var w='waze://?ll='+l.lat+','+l.lng+'&navigate=yes';
+    var g='https://www.google.com/maps/search/?api=1&query='+l.lat+','+l.lng;
+    container.innerHTML+='<div class="luogo-item"><div class="luogo-num att">'+l.n+'</div><div class="luogo-info"><h3>'+l.ico+' '+l.nome+'</h3><div class="g-tag">'+l.giorno+'</div><div class="luogo-azioni"><a class="btn-sm waze" href="'+w+'">🧭 Waze</a><a class="btn-sm gmap" href="'+g+'">🗺 Google Maps</a></div></div></div>';
+  });
+}
+</script>
+</body>
+</html>
